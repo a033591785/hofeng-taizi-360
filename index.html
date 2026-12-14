@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>太子帽 360° 實拍｜禾豐宗教文物</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#151513;color:#faf3e7;font:14px/1.4 system-ui,"Microsoft JhengHei",sans-serif}
+main{height:100vh;height:100dvh;min-height:280px;display:flex;flex-direction:column;margin:auto;max-width:1200px;--gold:#e7c68a}
+header,footer,nav,.row,.controls{display:flex;align-items:center;justify-content:center;gap:6px}
+header{padding:12px 4%;justify-content:space-between;border-bottom:1px solid #ddc58f33}
+h1{margin:0;font:600 21px serif;letter-spacing:3px}
+small{font:12px system-ui;color:var(--gold);letter-spacing:2px;margin-right:14px}
+button{color:inherit;background:transparent;border:1px solid #eee3c33d;padding:8px 14px;border-radius:7px;cursor:pointer;font:inherit;touch-action:manipulation}
+button:hover{border-color:var(--gold)}button:focus-visible,input:focus-visible{outline:2px solid #ffdb97;outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);color:#201d14}
+section{position:relative;flex:1;min-height:0;isolation:isolate;overflow:hidden;display:grid;place-items:center;background:radial-gradient(ellipse,#493f2e,#191917 78%);user-select:none;-webkit-user-select:none;cursor:grab;touch-action:pan-y}
+section:active{cursor:grabbing}
+img{position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:-1}
+section button,section span{background:#12110ed9;position:absolute;border-radius:99px;padding:0;width:37px;height:37px;display:grid;place-items:center}
+section button{top:49%;transform:translateY(-50%);font-size:24px}
+#prev{left:12px}#next{right:12px}section span{top:12px;left:12px;width:auto;height:auto;padding:6px 12px;font-size:12px;letter-spacing:1px}
+#notice{background:#201e18db;border-radius:8px;padding:8px 15px;pointer-events:none}
+footer{flex-direction:column;gap:10px;padding:12px 8px;border-top:1px solid #ddc58f33}
+.row{width:min(96%,650px);gap:12px}
+input{accent-color:var(--gold);flex:1;min-width:40px;cursor:pointer;height:24px;margin:0}
+output{width:39px;font-variant-numeric:tabular-nums;color:var(--gold);text-align:right}
+#play{min-width:102px}
+#hint{color:#c6bcad;font-size:12px}
+.controls button{padding:6px 10px}
+@media(max-width:590px){header{padding:9px 10px}h1{font-size:18px}small{display:block;font-size:10px;letter-spacing:1px}button{padding:7px 10px;font-size:13px}nav{gap:4px}footer{padding:7px 4px;gap:5px}.row,.controls{gap:5px}#play{min-width:80px;padding:7px 5px}.controls button{padding:6px 8px}section button{width:30px;height:34px}#prev{left:6px}#next{right:6px}section span{top:6px;left:6px;font-size:10px}#hint{font-size:11px}}
+@media(max-height:450px){header{padding:4px 10px}#hint{display:none}footer{padding:5px}}
+
+@media(max-width:520px){#hint{font-size:10px}}
+@media(max-width:360px){#hint{font-size:9px}#play{font-size:11px;min-width:66px}.controls button{padding:6px}}
+</style>
+<main>
+<header><h1><small>禾豐宗教文物</small>太子帽</h1><nav aria-label="拍攝高度"><button aria-pressed="true">平視</button><button>俯視</button><button>仰視</button></nav></header>
+<section id="stage" aria-label="太子帽環繞實拍，左右拖曳旋轉" tabindex="0">
+<img id="pic" alt="太子帽正面實拍" draggable="false" src="frames/0-00.webp">
+<span>360° 實拍</span><button id="prev" aria-label="往左旋轉">‹</button><button id="next" aria-label="往右旋轉">›</button>
+<div id="notice" role="status" hidden></div>
+</section>
+<footer>
+<div class="row"><button id="play">▶ 自動旋轉</button>
+<input id="seek" aria-label="旋轉角度" type="range" min="0" max="95" value="0"><output id="degree">0°</output>
+<div class="controls"><button id="minus" aria-label="縮小">−</button><button id="plus" aria-label="放大">＋</button><button id="reset">重設</button><button id="fs" aria-label="切換全螢幕">⛶</button></div></div>
+<div id="hint">左右拖曳旋轉　·　點圖後用滾輪縮放，手機用雙指　·　雙擊放大</div>
+</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),stage=$('stage'),pic=$('pic'),buttons=[...document.querySelectorAll('nav button')];
+const files=null;
+const url=(k,i)=>files?files[k*96+i]:'frames/'+k+'-'+String(i).padStart(2,'0')+'.webp';
+let row=0,pos=0,scale=1,x=0,y=0,run=false,clock=0,seq=0,current=-1,direction=1,active=false,timer,raf;
+const mod=a=>(a%96+96)%96,cache=new Map(),pts=new Map();
+function get(k,i){
+ const id=k*96+i;
+ if(cache.has(id))return cache.get(id);
+ const img=new Image();
+ const p=new Promise(resolve=>{img.onload=()=>resolve(img);img.onerror=()=>{cache.delete(id);resolve(null)};img.src=url(k,i)});
+ cache.set(id,p);
+ if(cache.size>24)cache.delete(cache.keys().next().value);
+ return p
+}
+function stop(){run=false;clearTimeout(timer);$('play').textContent='▶ 自動旋轉'}
+function place(){
+ const side=Math.min(stage.clientWidth,stage.clientHeight)*scale;
+ const mx=Math.max(0,(side-stage.clientWidth)/2),my=Math.max(0,(side-stage.clientHeight)/2);
+ x=Math.max(-mx,Math.min(mx,x));y=Math.max(-my,Math.min(my,y));
+ pic.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+ stage.style.touchAction=scale>1?'none':'pan-y';
+ $('hint').textContent=scale>1?'拖曳平移　·　下方滑桿旋轉　·　雙擊還原':'左右拖曳旋轉　·　點圖後用滾輪縮放，手機用雙指　·　雙擊放大'
+}
+async function draw(){
+ const k=row,i=mod(Math.round(pos)),id=k*96+i;
+ if(id===current)return;
+ current=id;const n=++seq;
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===k)));
+ $('seek').value=i;$('degree').textContent=Math.round(i*3.75)+'°';
+ $('seek').setAttribute('aria-valuetext',$('degree').textContent);
+ const wait=setTimeout(()=>{if(seq===n){$('notice').textContent='載入中…';$('notice').hidden=false}},400);
+ const img=await get(k,i);clearTimeout(wait);
+ if(seq!==n)return;
+ if(!img){stop();current=-1;$('notice').textContent='影像載入失敗，請重設或重新整理';$('notice').hidden=false;return}
+ $('notice').hidden=true;pic.src=img.src;pic.alt='太子帽 '+buttons[k].textContent+' '+$('degree').textContent;
+ if(active){for(let d of [direction,2*direction,-direction])get(k,mod(i+d))}
+}
+function request(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+function move(d){stop();active=true;direction=Math.sign(d)||1;pos=mod(pos+d);request()}
+function zoom(r,X=0,Y=0){
+ stop();let z=Math.max(1,Math.min(5,scale*r));x=X+(x-X)*z/scale;y=Y+(y-Y)*z/scale;scale=z;place()
+}
+function change(i){stop();row=i;active=true;x=y=0;scale=1;place();draw()}
+buttons.forEach((b,i)=>b.onclick=()=>change(i));
+$('seek').oninput=e=>{stop();active=true;let v=+e.target.value;direction=v<pos?-1:1;pos=v;request()};
+$('reset').onclick=()=>{pos=0;change(0)};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('plus').onclick=()=>zoom(1.4);$('minus').onclick=()=>zoom(1/1.4);
+async function advance(){if(!run)return;pos=mod(Math.round(pos)+1);let t=performance.now();await draw();if(run)timer=setTimeout(advance,Math.max(35,125-performance.now()+t))}
+$('play').onclick=()=>{if(run)return stop();active=true;run=true;direction=1;$('play').textContent='Ⅱ 暫停';advance()};
+if(!document.fullscreenEnabled)$('fs').hidden=true;
+$('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('main').requestFullscreen()}catch{$('fs').hidden=true}};
+stage.onpointerdown=e=>{if(e.target.closest('button'))return;stop();active=true;stage.focus({preventScroll:true});stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,e)};
+stage.onpointermove=e=>{
+ const p=pts.get(e.pointerId);if(!p)return;pts.set(e.pointerId,e);
+ const dx=e.clientX-p.clientX,dy=e.clientY-p.clientY;
+ if(pts.size>1){const q=[...pts.values()].find(t=>t!==e),dist=t=>Math.hypot(t.clientX-q.clientX,t.clientY-q.clientY);zoom(dist(e)/Math.max(1,dist(p)))}
+ else if(scale>1){x+=dx;y+=dy;place()}
+ else if(dx)move(-dx*76/Math.min(stage.clientWidth,stage.clientHeight))
+};
+stage.onpointercancel=stage.onpointerup=stage.onlostpointercapture=e=>pts.delete(e.pointerId);
+stage.ondblclick=e=>{if(!e.target.closest('button'))zoom(scale>1?1/scale:2)};
+stage.onwheel=e=>{if(e.ctrlKey||e.metaKey||scale>1||document.fullscreenElement||stage===document.activeElement){e.preventDefault();let b=stage.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0017),e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2)}};
+stage.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowRight'?1:-1)}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+window.onresize=place;place();draw();
+</script></html>
